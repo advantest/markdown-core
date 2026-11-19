@@ -451,6 +451,29 @@ public class MarkdownParserAndHtmlRenderer {
 		return this.renderHtml(this.parseMarkdown(markdownSourceCode, documentResource));
 	}
 
+	/**
+	 * Convenience method for parsing Markdown source code that came from the given resource
+	 * and then translating it to HTML, with PlantUML diagrams drawn in light or dark mode.
+	 * 
+	 * <p>The mode is set on the parsed {@link Document} only, so one renderer can serve light
+	 * and dark renders at the same time. Callers who use {@link #renderHtml(Node)} can set
+	 * <code>PlantUmlExtension.KEY_DARK_MODE</code> on their {@link Document} themselves.</p>
+	 * 
+	 * @param markdownSourceCode the Markdown source code to be parsed and translated to HTML
+	 * @param documentResource the resource the source code came from, must not be <code>null</code>,
+	 *                         pass {@link UnresolvedResource#UNKNOWN_DOCUMENT} if it is unknown
+	 * @param darkMode <code>true</code> to draw PlantUML diagrams in PlantUML's dark mode,
+	 *                 <code>false</code> to draw them in light mode
+	 * @return the resulting HTML source code
+	 * @throws IllegalArgumentException if the given resource is <code>null</code>
+	 */
+	public String parseMarkdownAndRenderHtml(String markdownSourceCode, Resource documentResource,
+			boolean darkMode) {
+		Document document = this.parseMarkdown(markdownSourceCode, documentResource);
+		document.set(PlantUmlExtension.KEY_DARK_MODE, darkMode);
+		return this.renderHtml(document);
+	}
+
 	protected String readTextFromFile(File textFile) throws IOException {
 		Path path = textFile.toPath();
 		byte[] bytes = Files.readAllBytes(path);
