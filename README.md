@@ -31,6 +31,8 @@ What follows for an application using markdown-core:
 * The PlantUML JAR bundles ELK, EMF, JLaTeXMath and Guava. Maven resolves them a second time from PlantUML's POM, so
   that licence reports and SBOMs list them; a distribution needs only the copies inside the PlantUML JAR.
 * The EPL edition renders no Ditaa, JCCKit or Sudoku diagrams and writes no WebP images.
+* PlantUML's error diagrams come without the decorations PlantUML adds depending on the time, such as requests for
+  donations, so that the same diagram renders the same way every time. flexmark-ext-plantuml switches them off.
 
 
 # License
