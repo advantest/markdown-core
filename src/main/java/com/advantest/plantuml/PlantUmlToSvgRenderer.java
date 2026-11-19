@@ -13,6 +13,8 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.advantest.flexmark.ext.plantuml.PlantUmlExtension;
+
 import net.sourceforge.plantuml.FileFormat;
 import net.sourceforge.plantuml.FileFormatOption;
 import net.sourceforge.plantuml.GeneratedImage;
@@ -25,6 +27,7 @@ public class PlantUmlToSvgRenderer {
 	private static final Logger LOG = LoggerFactory.getLogger(PlantUmlToSvgRenderer.class);
 	
 	public String plantUmlToSvg(String plantUmlCode) {
+		PlantUmlExtension.disableTimeBasedErrorDecorations();
 		String value;
 		try (ByteArrayOutputStream os = new ByteArrayOutputStream()) {
 			SourceStringReader reader = new SourceStringReader(plantUmlCode);
@@ -45,6 +48,7 @@ public class PlantUmlToSvgRenderer {
 		File targetDir = targetDirectory == null ? plantUmlSourceFile.getParentFile() : targetDirectory;
 		File targetFile = null;
 		SourceFileReader reader;
+		PlantUmlExtension.disableTimeBasedErrorDecorations();
 		try {
 			reader = new SourceFileReader(true, Defines.createWithFileName(plantUmlSourceFile),
 					plantUmlSourceFile, targetDir, Collections.<String>emptyList(), StandardCharsets.UTF_8.name(), new FileFormatOption(FileFormat.SVG));
