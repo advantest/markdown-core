@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 package com.advantest.plantuml;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -20,15 +22,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.advantest.MarkdownCoreInfo;
+
+import net.sourceforge.plantuml.dot.GraphvizRuntimeEnvironment;
 import net.sourceforge.plantuml.error.PSystemError;
 
 /**
- * PlantUML adds donation requests to its error diagrams depending on the minute they are drawn in. The renderer
- * must switch them off, so that the same erroneous diagram renders the same way every time.
+ * Tests for {@link PlantUmlToSvgRenderer}, which draws diagrams of a kind that needs no Graphviz,
+ * so that they can be drawn on every machine.
  */
 class PlantUmlToSvgRendererTest {
 
+	private static final String SEQUENCE_DIAGRAM = "@startuml\nAlice -> Bob: Hello Bob\n@enduml\n";
+
 	private static final String ERRONEOUS_DIAGRAM = "@startuml\nclass ArrayList {\n@enduml\n";
+
+	@TempDir
+	private Path tempDir;
 
 	private final PlantUmlToSvgRenderer renderer = new PlantUmlToSvgRenderer();
 
@@ -38,24 +48,100 @@ class PlantUmlToSvgRendererTest {
 	}
 
 	@Test
-	void anErroneousDiagramRendersWithoutTimeBasedDecorations() throws ReflectiveOperationException {
-		String svg = renderer.plantUmlToSvg(ERRONEOUS_DIAGRAM);
+	void drawsDiagramCodeAsSvgContainingTheNamesInTheDiagram() {
+		String svg = this.renderer.plantUmlToSvg(SEQUENCE_DIAGRAM);
 
-		assertTrue(decorationsDisabledFlag().getBoolean(null));
-		assertErrorDiagramWithoutDecorations(svg);
-		assertEquals(svg, renderer.plantUmlToSvg(ERRONEOUS_DIAGRAM));
+		assertTrue(svg.contains("<svg"));
+		assertTrue(svg.contains("Alice"));
+		assertTrue(svg.contains("Bob"));
+		assertTrue(svg.contains("Hello Bob"));
 	}
 
 	@Test
-	void anErroneousDiagramFileRendersWithoutTimeBasedDecorations(@TempDir Path directory)
-			throws IOException, ReflectiveOperationException {
-		Path source = Files.writeString(directory.resolve("erroneous.puml"), ERRONEOUS_DIAGRAM);
+	void drawsTheSameDiagramTheSameWayEveryTime() {
+		assertEquals(this.renderer.plantUmlToSvg(SEQUENCE_DIAGRAM), this.renderer.plantUmlToSvg(SEQUENCE_DIAGRAM));
+	}
 
-		File svgFile = renderer.plantUmlToSvg(source.toFile());
+	@Test
+	void reportsDiagramCodeThatIsNullAsAFailure() {
+		RuntimeException failure = assertThrows(RuntimeException.class, () -> this.renderer.plantUmlToSvg((String) null));
+
+		assertNotNull(failure.getCause());
+	}
+
+	@Test
+	void writesTheSvgOfADiagramFileNextToTheFileByDefault() throws IOException {
+		File source = writeDiagramFile("sequence.puml");
+
+		File svgFile = this.renderer.plantUmlToSvg(source);
+
+		assertNotNull(svgFile);
+		assertEquals(source.getParentFile(), svgFile.getParentFile());
+		assertTrue(svgFile.getName().endsWith(".svg"));
+		assertTrue(Files.readString(svgFile.toPath()).contains("Hello Bob"));
+	}
+
+	@Test
+	void writesTheSvgOfADiagramFileIntoTheDirectoryItIsGiven() throws IOException {
+		File source = writeDiagramFile("sequence.puml");
+		File targetDirectory = Files.createDirectories(this.tempDir.resolve("out")).toFile();
+
+		File svgFile = this.renderer.plantUmlToSvg(source, targetDirectory);
+
+		assertNotNull(svgFile);
+		assertEquals(targetDirectory, svgFile.getParentFile());
+		assertTrue(Files.readString(svgFile.toPath()).contains("Hello Bob"));
+	}
+
+	@Test
+	void answersNothingForAFileHoldingNoDiagram() throws IOException {
+		File source = this.tempDir.resolve("empty.puml").toFile();
+		Files.writeString(source.toPath(), "no diagram in here\n");
+
+		assertNull(this.renderer.plantUmlToSvg(source));
+	}
+
+
+	@Test
+	void refusesADiagramFileThatCannotBeRead() {
+		File missingFile = this.tempDir.resolve("missing.puml").toFile();
+
+		IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+				() -> this.renderer.plantUmlToSvg(missingFile));
+
+		assertTrue(failure.getMessage().contains(missingFile.toString()));
+		assertThrows(IllegalArgumentException.class, () -> this.renderer.plantUmlToSvg((File) null));
+	}
+
+	/**
+	 * PlantUML adds donation requests to its error diagrams depending on the minute they are drawn in.
+	 * The renderer must switch them off, so that the same erroneous diagram renders the same way every time.
+	 */
+	@Test
+	void anErroneousDiagramRendersWithoutTimeBasedDecorations() throws ReflectiveOperationException {
+		String svg = this.renderer.plantUmlToSvg(ERRONEOUS_DIAGRAM);
+
+		assertTrue(decorationsDisabledFlag().getBoolean(null));
+		assertErrorDiagramWithoutDecorations(svg);
+		assertEquals(svg, this.renderer.plantUmlToSvg(ERRONEOUS_DIAGRAM));
+	}
+
+	@Test
+	void anErroneousDiagramFileRendersWithoutTimeBasedDecorations() throws IOException, ReflectiveOperationException {
+		Path source = Files.writeString(this.tempDir.resolve("erroneous.puml"), ERRONEOUS_DIAGRAM);
+
+		File svgFile = this.renderer.plantUmlToSvg(source.toFile());
 
 		assertTrue(decorationsDisabledFlag().getBoolean(null));
 		assertErrorDiagramWithoutDecorations(Files.readString(svgFile.toPath(), StandardCharsets.UTF_8));
 	}
+
+	private File writeDiagramFile(String name) throws IOException {
+		Path source = this.tempDir.resolve(name);
+		Files.writeString(source, SEQUENCE_DIAGRAM);
+		return source.toFile();
+	}
+
 
 	private static void assertErrorDiagramWithoutDecorations(String svg) {
 		String lowerCase = svg.toLowerCase(Locale.ROOT);
@@ -69,5 +155,33 @@ class PlantUmlToSvgRendererTest {
 		Field flag = PSystemError.class.getDeclaredField("disableTimeBasedErrorDecorations");
 		flag.setAccessible(true);
 		return flag;
+	}
+
+	@Test
+	void usesTheGraphvizExecutableItIsGiven() throws IOException {
+		File executable = Files.createFile(this.tempDir.resolve("dot.exe")).toFile();
+
+		try {
+			this.renderer.setDotExecutable(executable.getAbsolutePath());
+
+			assertEquals(executable.getAbsolutePath(), MarkdownCoreInfo.getGraphvizExecutable());
+		} finally {
+			GraphvizRuntimeEnvironment.getInstance().setDotExecutable(null);
+		}
+	}
+
+	@Test
+	void keepsTheGraphvizExecutableWhereItIsGivenNone() throws IOException {
+		File executable = Files.createFile(this.tempDir.resolve("dot.exe")).toFile();
+
+		try {
+			this.renderer.setDotExecutable(executable.getAbsolutePath());
+			this.renderer.setDotExecutable(null);
+			this.renderer.setDotExecutable(" ");
+
+			assertEquals(executable.getAbsolutePath(), MarkdownCoreInfo.getGraphvizExecutable());
+		} finally {
+			GraphvizRuntimeEnvironment.getInstance().setDotExecutable(null);
+		}
 	}
 }
